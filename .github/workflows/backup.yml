@@ -1,0 +1,44 @@
+name: tistory-backup
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"     # 6시간마다 최신 글 확인 (UTC 기준)
+    - cron: "30 18 * * 0"     # 매주 월요일 03:30 (KST) 전체 글 점검
+  workflow_dispatch:          # Actions 탭에서 수동 실행
+    inputs:
+      full_scan:
+        description: "전체 글 다시 확인"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tistory-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4 markdownify
+
+      - name: Run backup
+        env:
+          BLOG_URL: https://bill5500.tistory.com
+          FULL_SCAN: ${{ github.event.schedule == '30 18 * * 0' || inputs.full_scan == true }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python scripts/backup.py
+
+      - name: Push
+        run: git push
